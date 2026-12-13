@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mikor megy a busz?</title>
+<meta name="claude:search" content="Nagy betűs, jó kontrasztú buszmenetrend Pécs, Bóly és Mohács között. Egy gombnyomással kiválasztható az irány, az oldal megmutatja a következő buszt percre pontos visszaszámlálással, a nap összes járatát, és egy gombbal megnyitja az élő térképet, hol jár most a busz. Sötét kék háttér, világító türkiz és narancs keretek, gépírós címbetűk. Menetrendi kijelző, buszindulási tábla, időseknek készült menetrend.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0c1620;--panel:#122230;--line:#24394a;--ink:#f3f7fa;--mute:#a9bccb;--teal:#3fe6c8;--orange:#ff9f45;--yellow:#ffd84a;--blue:#7fa8ff;--mono:"JetBrains Mono",ui-monospace,Consolas,monospace;--sans:"Atkinson Hyperlegible",system-ui,sans-serif}
+html{font-size:var(--fs,19px)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.5 var(--sans);overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible{outline:4px solid var(--yellow);outline-offset:3px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 18px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{border-bottom:1px solid var(--line);padding:18px 0 0}
+.hd{display:flex;flex-wrap:wrap;gap:14px 30px;justify-content:space-between;align-items:flex-start}
+h1{font:800 clamp(1.8rem,5vw,2.8rem)/1.05 var(--mono);margin:0;letter-spacing:.01em}
+h1 b{color:var(--yellow)}
+.sub{color:var(--mute);margin:.35rem 0 0;font-size:1.05rem}
+.clock{text-align:right}
+#clock{font:800 clamp(2rem,6vw,3rem)/1 var(--mono);font-variant-numeric:tabular-nums}
+#date{color:var(--mute);font-size:1.05rem;margin-top:.3rem}
+#daytype{display:inline-block;margin-top:.5rem;border:2px solid var(--teal);color:var(--teal);font:700 .95rem/1.2 var(--mono);padding:.45rem .7rem;border-radius:4px}
+.glow{height:30px;margin-top:10px}
+.glow svg{width:100%;height:30px;display:block}
+</style>
+<header>
+ <div class="wrap">
+  <div class="hd">
+   <div>
+    <h1>MIKOR MEGY A BUSZ<b>?</b></h1>
+    <p class="sub">Pécs · Bóly · Mohács – helyközi buszok</p>
+   </div>
+   <div class="clock">
+    <div id="clock">--:--:--</div>
+    <div id="date"></div>
+    <div id="daytype"></div>
+   </div>
+  </div>
+  <div class="glow" aria-hidden="true"><svg viewBox="0 0 1000 30" preserveAspectRatio="none"><path d="M0 18 C80 14 140 22 220 16 S380 12 460 18 620 22 700 15 860 13 1000 17" fill="none" stroke="#3fe6c8" stroke-width="3" style="filter:drop-shadow(0 0 6px #3fe6c8)"/></svg></div>
+ </div>
+</header>
+
+<style>
+section{padding:22px 0}
+.lbl{font:700 .95rem/1.2 var(--mono);color:var(--mute);margin:0 0 .8rem;letter-spacing:.03em}
+.routes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.routes button{background:var(--panel);border:3px solid var(--line);border-radius:6px;padding:1rem 1.1rem;text-align:left;cursor:pointer;min-height:96px}
+.routes button .r{display:block;font:800 clamp(1.25rem,3.6vw,1.9rem)/1.15 var(--mono)}
+.routes button .s{display:block;color:var(--mute);font-size:.95rem;margin-top:.3rem}
+.routes button[aria-pressed=true]{border-color:var(--orange);box-shadow:0 0 0 1px var(--orange),0 0 22px rgba(255,159,69,.35)}
+.routes button[aria-pressed=true] .r{color:var(--orange)}
+.days{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;align-items:center}
+.days button,.days label{background:var(--panel);border:3px solid var(--line);border-radius:6px;padding:.6rem 1.1rem;font:700 1.05rem var(--mono);cursor:pointer;min-height:54px;display:flex;align-items:center;gap:.6rem}
+.days button[aria-pressed=true],.days label.on{border-color:var(--teal);color:var(--teal)}
+.days input{background:transparent;border:0;font:700 1rem var(--mono);color-scheme:dark;min-height:40px}
+@media(max-width:560px){.routes{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section>
+ <div class="wrap">
+  <p class="lbl">1. MERRE UTAZIK? NYOMJA MEG</p>
+  <div class="routes" id="routes"></div>
+  <div class="days" id="days">
+   <button type="button" data-d="0">MA</button>
+   <button type="button" data-d="1">HOLNAP</button>
+   <label id="pickl">MÁSIK NAP: <input type="date" id="pick"></label>
+  </div>
+ </div>
+</section>
+
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px}
+.next{border:3px solid var(--orange);background:linear-gradient(180deg,rgba(255,159,69,.08),transparent 60%),var(--panel);border-radius:6px;padding:1.2rem 1.4rem;box-shadow:0 0 28px rgba(255,159,69,.18)}
+.next .k{font:700 1rem var(--mono);color:var(--orange)}
+.big{font:800 clamp(4rem,14vw,7.5rem)/1 var(--mono);color:var(--yellow);font-variant-numeric:tabular-nums;margin:.3rem 0 .2rem;text-shadow:0 0 24px rgba(255,216,74,.25)}
+.wait{font:700 clamp(1.4rem,4vw,2rem)/1.2 var(--sans)}
+.wait em{font-style:normal;color:var(--yellow)}
+.facts{display:flex;flex-wrap:wrap;gap:8px 26px;margin-top:1rem;font-size:1.1rem}
+.facts span{color:var(--mute)}
+.facts strong{display:block;font:700 1.35rem var(--mono);color:var(--ink)}
+.after{display:grid;gap:12px;align-content:start}
+.after .k{font:700 1rem var(--mono);color:var(--teal)}
+.mini{border:3px solid var(--teal);background:var(--panel);border-radius:6px;padding:.8rem 1.1rem;display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.mini b{font:800 2.2rem/1 var(--mono);color:var(--teal);font-variant-numeric:tabular-nums}
+.mini span{color:var(--mute);font-size:1.05rem}
+.none{border:3px solid var(--line);background:var(--panel);border-radius:6px;padding:1.2rem 1.4rem;font-size:1.25rem}
+.none b{color:var(--yellow)}
+.stops{color:var(--mute);margin:.2rem 0 0;font-size:1.05rem}
+.where{display:flex;align-items:center;justify-content:center;gap:.7rem;margin-top:1.1rem;background:var(--teal);color:#06231e;text-decoration:none;font:800 clamp(1.15rem,3.4vw,1.5rem)/1.2 var(--mono);padding:1rem 1.2rem;border-radius:6px;min-height:64px;box-shadow:0 0 22px rgba(63,230,200,.35)}
+.where:hover{background:#7ff3de}.where:focus-visible{outline:4px solid var(--yellow);outline-offset:3px}
+.where svg{flex:none}
+.howto{color:var(--mute);font-size:1rem;margin:.6rem 0 0}
+.howto b{color:var(--ink)}
+@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="herosec">
+ <div class="wrap">
+  <p class="lbl" id="herolbl">2. A KÖVETKEZŐ BUSZ</p>
+  <div id="hero"></div>
+ </div>
+</section>
+
+<style>
+.list{border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.row{display:grid;grid-template-columns:5.2em 5.2em minmax(0,1fr) auto;gap:6px 16px;align-items:center;padding:.75rem 1.1rem;border-top:1px solid var(--line);font-size:1.1rem}
+.row:first-child{border-top:0}
+.row:nth-child(even){background:#0f1d29}
+.row .t{font:800 1.75rem/1 var(--mono);font-variant-numeric:tabular-nums}
+.row .a{font:700 1.35rem/1 var(--mono);color:var(--mute);font-variant-numeric:tabular-nums}
+.row .j{color:var(--mute)}
+.row .j b{color:var(--ink)}
+.row .p{font:700 1.05rem var(--mono);color:var(--mute);text-align:right}
+.row .w,.none .w{grid-column:1/-1;justify-self:start;color:var(--teal);font:700 1.05rem var(--mono);text-decoration:none;border:2px solid var(--teal);border-radius:5px;padding:.45rem .8rem;min-height:44px;display:inline-flex;align-items:center}
+.row .w:focus-visible,.none .w:focus-visible{outline:4px solid var(--yellow);outline-offset:2px}
+.row.on{box-shadow:inset 6px 0 0 var(--teal)}
+.row .on-l{color:var(--teal);font-weight:700}
+.row.past{opacity:.45}
+.row.past .t{text-decoration:line-through;text-decoration-thickness:2px}
+.row.nx{background:rgba(255,159,69,.12);box-shadow:inset 6px 0 0 var(--orange)}
+.row.nx .t{color:var(--yellow)}
+.hdr{display:grid;grid-template-columns:5.2em 5.2em minmax(0,1fr) auto;gap:16px;padding:.6rem 1.1rem;font:700 .9rem var(--mono);color:var(--mute);background:#0a131b}
+.tgl{margin:0 0 12px;background:var(--panel);border:3px solid var(--line);border-radius:6px;padding:.6rem 1.1rem;font:700 1rem var(--mono);cursor:pointer;min-height:52px}
+@media(max-width:560px){.row,.hdr{grid-template-columns:4.4em 4.4em minmax(0,1fr)}.row .p,.hdr .p{display:none}.row .t{font-size:1.5rem}.row .a{font-size:1.15rem}}
+</style>
+<section>
+ <div class="wrap">
+  <p class="lbl" id="listlbl">3. A NAP ÖSSZES BUSZA</p>
+  <button type="button" class="tgl" id="tgl" hidden></button>
+  <div class="list" id="list"></div>
+ </div>
+</section>
+
+<style>
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.tools button{background:var(--panel);border:3px solid var(--line);border-radius:6px;font:800 1rem var(--mono);cursor:pointer;min-width:62px;min-height:54px}
+.tools button[aria-pressed=true]{border-color:var(--yellow);color:var(--yellow)}
+footer{border-top:1px solid var(--line);padding:22px 0 40px;color:var(--mute);font-size:.95rem}
+footer p{max-width:70ch;margin:.5rem 0}
+</style>
+<section>
+ <div class="wrap">
+  <p class="lbl">BETŰMÉRET</p>
+  <div class="tools" id="fs">
+   <button type="button" data-s="19" style="font-size:1rem">A</button>
+   <button type="button" data-s="22" style="font-size:1.25rem">A+</button>
+   <button type="button" data-s="26" style="font-size:1.5rem">A++</button>
+  </div>
+ </div>
+</section>
+<footer>
+ <div class="wrap">
+  <p>A „Hol jár most a busz?” gomb a MÁV-csoport MÁVPlusz élő térképét nyitja meg (mavplusz.hu), az adott járatszámra keresve. A buszok helyzete ott látszik, ahol a járművön van GPS.</p>
+  <p>Az adatok forrása a menetrendek.hu, a 2026/27-es menetrend (lekérdezve 2026. december 13-án). Csak a közvetlen, átszállás nélküli buszok szerepelnek.</p>
+  <p>Az oldal maga számolja ki, hogy az adott nap munkanap, szombat, vasárnap vagy ünnepnap, illetve van-e tanítás (a 2026/27-es tanév rendje szerint). Áthelyezett munkanapokat nem ismer, ilyenkor és rendkívüli változáskor nézze meg a menetrendek.hu oldalt is.</p>
+ </div>
+</footer>
+
+<script>
+{
+const KO=["naponta","munkanapokon","naponta, kivéve munkaszüneti napokon","szabadnapokon","iskolai előadási napokon","munkaszüneti napokon","tanszünetben munkanapokon","szabad- és munkaszüneti napokon","a hetek utolsó iskolai előadási napján","naponta, kivéve december 24-én","tanév tartama alatt a hetek első munkanapját megelőző napon"];
+const KN=["szabadnapokon","munkanapokon","naponta","tanszünetben munkanapokon","iskolai előadási napokon","munkaszüneti napokon","naponta, kivéve munkaszüneti napokon","szabad- és munkaszüneti napokon","a hetek utolsó iskolai előadási napján","naponta, kivéve december 24-én","tanév tartama alatt a hetek első munkanapját megelőző napon"];
+// vonal ind erk km ar kod
+const RAW={
+pb:["5645 0450 0527 29.5 600 1","5650 0515 0551 29.5 600 0","5645 0530 0615 29.5 600 4","5645 0550 0640 29.5 600 4","5645 0550 0627 29.5 600 6","5645 0605 0646 29.5 600 5","5645 0615 0656 29.5 600 2","5639 0620 0729 33.2 650 1","5645 0700 0741 29.5 600 0","5650 0715 0749 29.5 600 0","5645 0715 0807 31.9 650 1","5645 0715 0815 31.9 650 3","5645 0815 0858 29.5 600 1","5645 0825 0906 29.5 600 7","5650 0915 0949 29.5 600 0","5645 0945 1026 29.5 600 2","5639 0950 1055 33.2 650 1","5645 1015 1056 29.5 600 0","5645 1115 1156 29.5 600 0","5639 1125 1246 33.2 650 7","5650 1215 1249 29.5 600 0","5645 1315 1356 29.5 600 0","1504 1320 1354 29.5 600 5","5645 1335 1417 29.5 600 3","5645 1405 1446 29.5 600 8","5645 1415 1456 29.5 600 0","5639 1435 1610 33.2 650 1","5639 1435 1550 33.2 650 7","5645 1440 1525 29.5 600 4","5645 1445 1526 29.5 600 0","5650 1515 1549 29.5 600 0","5645 1545 1626 29.5 600 1","5645 1615 1723 31.9 650 2","5645 1615 1656 29.5 600 7","5645 1620 1701 29.5 600 1","5645 1635 1756 31.9 650 5","5645 1645 1726 29.5 600 1","5645 1715 1756 29.5 600 0","5639 1725 1846 33.2 650 5","5639 1735 1846 33.2 650 3","5650 1820 1854 29.5 600 1","5646 1820 1901 29.5 600 7","5645 1925 2002 29.5 600 0","5650 2015 2052 29.5 600 9","5645 2115 2152 29.5 600 2","5645 2115 2152 29.5 600 10","5645 2240 2317 29.5 600 0"],
+bp:["5645 0448 0525 29.5 600 0","5645 0524 0605 29.5 600 1","5645 0544 0625 29.5 600 2","5645 0554 0723 31.9 650 3","5639 0557 0712 33.2 650 1","5645 0620 0701 29.5 600 4","5645 0624 0705 29.5 600 0","5645 0645 0726 29.5 600 4","5645 0649 0730 29.5 600 1","5645 0724 0805 29.5 600 3","5645 0729 0810 29.5 600 1","5645 0809 0850 29.5 600 0","5639 0857 1004 33.2 650 1","5650 0908 0945 29.5 600 0","5645 1009 1050 29.5 600 0","5645 1023 1145 31.9 650 5","5650 1108 1145 29.5 600 0","5645 1131 1210 29.5 600 6","5645 1209 1250 29.5 600 0","5645 1234 1315 29.5 600 2","5639 1302 1406 33.2 650 7","5645 1309 1350 29.5 600 0","5650 1408 1445 29.5 600 0","5645 1439 1520 29.5 600 4","5645 1448 1546 31.9 650 3","5645 1511 1552 29.5 600 0","5639 1527 1641 33.2 650 1","5639 1527 1631 33.2 650 7","5645 1609 1650 29.5 600 0","5650 1708 1745 29.5 600 0","5645 1809 1850 29.5 600 0","5650 1908 1945 29.5 600 0","5650 2008 2045 29.5 600 0","5645 2053 2130 29.5 600 1","5646 2053 2130 29.5 600 7","5645 2248 2325 29.5 600 2"],
+mb:["5645 0425 0448 15.5 500 2","5645 0500 0524 15.5 500 1","5645 0520 0544 15.5 500 6","5815 0545 0609 15.5 500 1","5815 0555 0619 15.5 500 4","5645 0600 0624 15.5 500 2","5816 0610 0634 15.5 500 1","5645 0625 0649 15.5 500 1","5645 0625 0719 15.5 500 1","5645 0700 0724 15.5 500 1","5816 0700 0723 15.5 500 7","5645 0700 0724 15.5 500 0","5815 0720 0744 15.5 500 1","5645 0745 0809 15.5 500 2","5411 0805 0826 15.5 500 4","5815 0805 0829 15.5 500 7","5411 0805 0826 15.5 500 3","5650 0845 0908 15.5 500 2","5819 0915 0939 15.5 500 5","5645 0930 1023 15.5 500 5","5645 0945 1009 15.5 500 2","1131 1015 1035 15.5 500 2","5650 1045 1108 15.5 500 2","5815 1140 1204 15.5 500 1","5815 1140 1204 15.5 500 0","5645 1145 1209 15.5 500 2","5645 1200 1234 15.5 500 6","5645 1240 1304 15.5 500 4","5645 1245 1309 15.5 500 2","5815 1305 1329 15.5 500 1","5645 1330 1354 15.5 500 4","5650 1345 1408 15.5 500 2","5645 1355 1448 15.5 500 1","5645 1355 1448 15.5 500 0","5645 1415 1439 15.5 500 4","5815 1430 1453 15.5 500 1","5815 1430 1454 15.5 500 5","5645 1445 1509 15.5 500 2","5816 1530 1554 15.5 500 1","5645 1545 1609 15.5 500 2","5645 1600 1624 15.5 500 3","5819 1615 1639 15.5 500 1","5817 1625 1651 15.5 500 1","5817 1625 1651 15.5 500 0","5650 1645 1708 15.5 500 2","5645 1705 1737 15.5 500 6","5645 1745 1809 15.5 500 2","5650 1845 1908 15.5 500 2","5650 1945 2008 15.5 500 2","5645 2030 2053 15.5 500 1","5646 2030 2053 15.5 500 7","5645 2225 2248 15.5 500 6"],
+bm:["5645 0439 0532 15.5 500 0","5645 0500 0524 15.5 500 1","5645 0527 0550 15.5 500 1","5645 0527 0550 15.5 500 0","5650 0551 0610 15.5 500 2","5645 0627 0650 15.5 500 3","5819 0628 0652 15.5 500 1","5815 0644 0708 15.5 500 4","5645 0646 0710 15.5 500 5","5815 0648 0712 15.5 500 1","5645 0656 0720 15.5 500 6","5645 0657 0740 15.5 500 4","5815 0700 0724 15.5 500 3","5817 0724 0748 15.5 500 0","5645 0741 0805 15.5 500 2","5650 0749 0815 15.5 500 2","5645 0807 0900 15.5 500 1","5645 0815 0919 15.5 500 0","5815 0818 0842 15.5 500 1","5645 0858 0922 15.5 500 1","5645 0906 0930 15.5 500 7","5815 0930 0954 15.5 500 1","5816 0936 0959 15.5 500 1","5645 0948 1012 15.5 500 1","5650 0949 1015 15.5 500 2","5815 1019 1043 15.5 500 1","5645 1026 1050 15.5 500 6","5815 1026 1050 15.5 500 5","5815 1027 1051 15.5 500 0","5819 1044 1108 15.5 500 5","5645 1056 1120 15.5 500 2","5815 1141 1205 15.5 500 1","5645 1156 1220 15.5 500 2","5650 1249 1315 15.5 500 2","5645 1305 1329 15.5 500 4","1504 1354 1420 15.5 500 5","5645 1355 1419 15.5 500 4","5645 1356 1420 15.5 500 2","5815 1416 1440 15.5 500 0","5411 1419 1440 15.5 500 4","5411 1419 1440 15.5 500 3","5645 1446 1510 15.5 500 8","5645 1456 1520 15.5 500 2","1131 1505 1525 15.5 500 2","5645 1526 1550 15.5 500 2","5650 1549 1615 15.5 500 2","5645 1626 1650 15.5 500 1","5645 1656 1720 15.5 500 7","5815 1702 1726 15.5 500 1","5815 1704 1728 15.5 500 5","5645 1726 1750 15.5 500 1","5645 1756 1820 15.5 500 2","5645 1756 1839 15.5 500 5","5816 1803 1827 15.5 500 1","5816 1803 1827 15.5 500 7","5650 1854 1920 15.5 500 1","5646 1901 1925 15.5 500 7","5645 2002 2025 15.5 500 2","5650 2052 2115 15.5 500 9","5645 2152 2215 15.5 500 6","5645 2152 2215 15.5 500 10","5645 2317 2340 15.5 500 2"]};
+const ROUTES=[
+ {id:"pb",from:"Pécs",to:"Bóly",fs:"Pécs, autóbusz-állomás",ts:"Bóly, autóbusz-váróterem",toAcc:"Bólyra",K:KO},
+ {id:"bp",from:"Bóly",to:"Pécs",fs:"Bóly, autóbusz-váróterem",ts:"Pécs, autóbusz-állomás",toAcc:"Pécsre",K:KO},
+ {id:"mb",from:"Mohács",to:"Bóly",fs:"Mohács, autóbusz-állomás",ts:"Bóly, autóbusz-váróterem",toAcc:"Bólyra",K:KN},
+ {id:"bm",from:"Bóly",to:"Mohács",fs:"Bóly, autóbusz-váróterem",ts:"Mohács, autóbusz-állomás",toAcc:"Mohácsra",K:KN}];
+const min=s=>(+s.slice(0,2))*60+(+s.slice(2));
+const fmt=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
+for(const r of ROUTES){r.trips=RAW[r.id].map(s=>{const p=s.split(" ");return{v:p[0],d:min(p[1]),a:min(p[2]),km:+p[3],ar:+p[4],k:r.K[+p[5]]}}).sort((x,y)=>x.d-y.d||x.a-y.a)}
+
+// --- naptár ---
+const key=d=>d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();
+const add=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;return new Date(y,mo-1,da)}
+function isHoliday(d){const y=d.getFullYear(),md=(d.getMonth()+1)*100+d.getDate();if([101,315,501,820,1023,1101,1224,1225,1226].includes(md))return true;const e=easter(y);return[-2,1,50].some(n=>key(add(e,n))===key(d))}
+const SCHOOL=[[20260901,20261022],[20261102,20261218],[20270104,20270324],[20270405,20270618]];
+function info(d){const wd=d.getDay(),hol=wd===0||isHoliday(d),sat=wd===6&&!hol,work=!hol&&!sat,k=key(d),term=SCHOOL.some(([a,b])=>k>=a&&k<=b),school=work&&term;return{hol,sat,work,school}}
+function lastSchoolOfWeek(d){if(!info(d).school)return false;const wd=d.getDay()||7;for(let n=1;n<=7-wd;n++){if(info(add(d,n)).school)return false}return true}
+function dayBeforeFirstWork(d){const t=add(d,1),it=info(t),k=key(t);if(!it.work||k<20260901||k>20270618)return false;const wd=t.getDay()||7;for(let n=1;n<wd;n++){if(info(add(t,-n)).work)return false}return true}
+function runs(k,d){const i=info(d);switch(k){
+ case"naponta":return true;case"munkanapokon":return i.work;case"naponta, kivéve munkaszüneti napokon":return!i.hol;case"szabadnapokon":return i.sat;
+ case"iskolai előadási napokon":return i.school;case"munkaszüneti napokon":return i.hol;case"tanszünetben munkanapokon":return i.work&&!i.school;
+ case"szabad- és munkaszüneti napokon":return i.sat||i.hol;case"a hetek utolsó iskolai előadási napján":return lastSchoolOfWeek(d);
+ case"naponta, kivéve december 24-én":return!(d.getMonth()===11&&d.getDate()===24);case"tanév tartama alatt a hetek első munkanapját megelőző napon":return dayBeforeFirstWork(d)}return false}
+function dayLabel(d){const i=info(d),w=d.getDay();let s=i.hol?(w===0?"vasárnap":"ünnepnap"):i.sat?"szombat":"munkanap";if(i.work)s+=i.school?" · tanítási nap":" · iskolai szünet";return s}
+
+// --- budapesti idő ---
+function nowBp(){const p=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Budapest",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(new Date()).map(x=>[x.type,x.value]));return{date:new Date(+p.year,+p.month-1,+p.day),h:+p.hour,m:+p.minute,s:+p.second}}
+const DN=["vasárnap","hétfő","kedd","szerda","csütörtök","péntek","szombat"],MN=["január","február","március","április","május","június","július","augusztus","szeptember","október","november","december"];
+const longDate=d=>`${d.getFullYear()}. ${MN[d.getMonth()]} ${d.getDate()}., ${DN[d.getDay()]}`;
+
+// --- állapot ---
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let route=ROUTES.find(r=>r.id===store.get("busz-route"))||ROUTES[0];
+let offset=0, custom=null, showPast=false;
+const $=id=>document.getElementById(id);
+
+$("routes").innerHTML=ROUTES.map(r=>`<button type="button" data-r="${r.id}"><span class="r">${r.from.toUpperCase()} → ${r.to.toUpperCase()}</span><span class="s">${r.fs} → ${r.ts.split(",")[0]}</span></button>`).join("");
+$("routes").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;route=ROUTES.find(r=>r.id===b.dataset.r);store.set("busz-route",route.id);showPast=false;render();$("herosec").scrollIntoView({behavior:"smooth",block:"start"})});
+$("days").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;offset=+b.dataset.d;custom=null;$("pick").value="";showPast=false;render()});
+$("pick").addEventListener("change",e=>{const v=e.target.value;if(!v)return;const [y,m,d]=v.split("-").map(Number);custom=new Date(y,m-1,d);showPast=true;render()});
+$("tgl").addEventListener("click",()=>{showPast=!showPast;render()});
+function setFs(s){document.documentElement.style.setProperty("--fs",s+"px");for(const b of document.querySelectorAll("#fs button"))b.setAttribute("aria-pressed",b.dataset.s===String(s));store.set("busz-fs",s)}
+$("fs").addEventListener("click",e=>{const b=e.target.closest("button");if(b)setFs(b.dataset.s)});
+setFs(store.get("busz-fs")||19);
+
+const pin='<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z" fill="currentColor"/></svg>';
+const live=v=>`https://mavplusz.hu/#/?searchString=${v}`;
+const wait=n=>n<1?"<em>most indul!</em>":n<60?`még <em>${n} perc</em>`:`még <em>${Math.floor(n/60)} óra ${n%60} perc</em>`;
+
+function render(){
+ const now=nowBp(),today=now.date,nowM=now.h*60+now.m;
+ const day=custom||add(today,offset),isToday=key(day)===key(today);
+ for(const b of document.querySelectorAll("#routes button"))b.setAttribute("aria-pressed",b.dataset.r===route.id);
+ for(const b of document.querySelectorAll("#days button"))b.setAttribute("aria-pressed",!custom&&+b.dataset.d===offset);
+ $("pickl").classList.toggle("on",!!custom);
+ const trips=route.trips.filter(t=>runs(t.k,day));
+ const upcoming=isToday?trips.filter(t=>t.d>=nowM):trips;
+ const onway=isToday?trips.filter(t=>t.d<nowM&&t.a>=nowM):[];
+ const title=isToday?"MA":offset===1&&!custom?"HOLNAP":longDate(day).toUpperCase();
+ $("herolbl").textContent=isToday?"2. A KÖVETKEZŐ BUSZ":`2. AZ ELSŐ BUSZ – ${title}`;
+ let h="";
+ if(upcoming.length){
+  const n=upcoming[0];
+  h=onway.length?`<div class="none" style="margin-bottom:14px;border-color:var(--teal)">Most úton van: ${onway.map(t=>`<b>${fmt(t.d)}</b>-kor indult busz (érkezik ${fmt(t.a)}) <a class="w" style="margin:.3rem 0" href="${live(t.v)}" target="_blank" rel="noopener">Hol jár?</a>`).join("<br>")}</div>`:"";
+  h+=`<div class="hero"><div class="next"><div class="k">${route.from.toUpperCase()} → ${route.to.toUpperCase()}</div><div class="big">${fmt(n.d)}</div>
+  ${isToday?`<div class="wait">${wait(n.d-nowM)}</div>`:`<div class="wait">${dayLabel(day)}</div>`}
+  <p class="stops">Indul: ${route.fs}</p>
+  <div class="facts"><div><span>Érkezik ${route.toAcc}</span><strong>${fmt(n.a)}</strong></div><div><span>Menetidő</span><strong>${n.a-n.d} perc</strong></div><div><span>Járat</span><strong>${n.v}</strong></div><div><span>Jegy</span><strong>${n.ar} Ft</strong></div></div>
+  ${isToday?`<a class="where" href="${live(n.v)}" target="_blank" rel="noopener">${pin}HOL JÁR MOST A BUSZ?</a><p class="howto">Megnyílik a MÁVPlusz élő térképe. Ott koppintson a <b>${n.v}</b> számú járatra, és a térképen látja, hol járnak most a buszai.</p>`:""}</div>
+  <div class="after"><div class="k">UTÁNA</div>${upcoming.slice(1,4).map(t=>`<div class="mini"><b>${fmt(t.d)}</b><span>${isToday?wait(t.d-nowM).replace(/<\/?em>/g,""):"érkezik "+fmt(t.a)}</span></div>`).join("")||`<div class="none">Ez volt az utolsó busz ezen a napon.</div>`}</div></div>`;
+ }else{
+  const tm=add(day,1),tt=route.trips.filter(t=>runs(t.k,tm));
+  h=`<div class="none">${isToday?"Ma már nem indul több busz":"Ezen a napon nem indul busz"} ${route.from} felől ${route.toAcc}.<br>${tt.length?`Másnap az első busz: <b>${fmt(tt[0].d)}</b> (érkezik ${fmt(tt[0].a)}).`:""}</div>`;
+ }
+ $("hero").innerHTML=h;
+ $("listlbl").textContent=`3. ${title} ÖSSZES BUSZA (${trips.length} db) – ${dayLabel(day)}`;
+ const past=isToday?trips.filter(t=>t.a<nowM):[];
+ $("tgl").hidden=!past.length;
+ $("tgl").textContent=showPast?"▲ Korábbi buszok elrejtése":`▼ Korábbi buszok mutatása (${past.length} db)`;
+ const nx=upcoming[0];
+ const shown=trips.filter(t=>showPast||!isToday||t.a>=nowM);
+ $("list").innerHTML=`<div class="hdr"><span>INDUL</span><span>ÉRKEZIK</span><span>JÁRAT</span><span class="p">JEGY</span></div>`+(shown.map(t=>{const gone=isToday&&t.a<nowM,on=isToday&&t.d<nowM&&!gone,soon=isToday&&t.d>=nowM&&t.d-nowM<=90;return`<div class="row${gone?" past":""}${on?" on":""}${t===nx&&isToday?" nx":""}"><span class="t">${fmt(t.d)}</span><span class="a">${fmt(t.a)}</span><span class="j">${on?'<span class="on-l">ÚTON · </span>':""}<b>${t.v}</b> · ${t.a-t.d} perc</span><span class="p">${t.ar} Ft</span>${on||soon?`<a class="w" href="${live(t.v)}" target="_blank" rel="noopener">Hol jár a busz?</a>`:""}</div>`}).join("")||`<div class="row"><span class="j" style="grid-column:1/-1">Ezen a napon nincs busz.</span></div>`);
+}
+function tick(){const n=nowBp();$("clock").textContent=[n.h,n.m,n.s].map(x=>String(x).padStart(2,"0")).join(":");$("date").textContent=longDate(n.date);$("daytype").textContent="MA: "+dayLabel(n.date).toUpperCase();if(n.s===0)render()}
+tick();render();setInterval(tick,1000);
+}
+</script>
+</body>
+</html>
